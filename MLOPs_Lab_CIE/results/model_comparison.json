@@ -1,0 +1,46 @@
+{
+  "split": {
+    "test_size": 0.2,
+    "random_state": 42
+  },
+  "cv_folds": 5,
+  "selection": {
+    "pool": "required",
+    "metric": "rmse"
+  },
+  "served_model": "RandomForest",
+  "models": [
+    {
+      "name": "SVR",
+      "mae": 16.2106,
+      "rmse": 21.442,
+      "r2": 0.1964,
+      "cv_rmse_mean": 19.2978,
+      "cv_rmse_std": 3.221
+    },
+    {
+      "name": "RandomForest",
+      "mae": 11.6939,
+      "rmse": 14.0344,
+      "r2": 0.6557,
+      "cv_rmse_mean": 10.0985,
+      "cv_rmse_std": 2.0783
+    },
+    {
+      "name": "SVR_scaled",
+      "mae": 4.5968,
+      "rmse": 5.0279,
+      "r2": 0.9558,
+      "cv_rmse_mean": 6.4546,
+      "cv_rmse_std": 1.0692
+    },
+    {
+      "name": "Ridge",
+      "mae": 5.639,
+      "rmse": 7.6399,
+      "r2": 0.898,
+      "cv_rmse_mean": 7.4792,
+      "cv_rmse_std": 1.4514
+    }
+  ]
+}
