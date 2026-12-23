@@ -7,6 +7,7 @@
 ![MLflow](https://img.shields.io/badge/MLflow-3.11-0194E2)
 ![FastAPI](https://img.shields.io/badge/FastAPI-serving-009688)
 ![Docker](https://img.shields.io/badge/docker-multi--stage-2496ED)
+[![CI](https://github.com/sg2006-developer/Internals_Basics/actions/workflows/ci.yml/badge.svg)](https://github.com/sg2006-developer/Internals_Basics/actions/workflows/ci.yml)
 ![tests](https://img.shields.io/badge/tests-20%20passing-brightgreen)
 
 This started as my **MLOps Lab CIE** submission (BMSCE, 2026). The brief had four tasks: experiment tracking, Docker packaging, FastAPI serving and model registration. I've since cleaned it up into a small, production-shaped MLOps project. The lab's contract still holds: the folder name, the file names, the `results/*.json` schemas, port 8888 and the exact `/health` body are unchanged.
@@ -153,7 +154,7 @@ make lint      # ruff check + ruff format --check
 
 The tests train into temporary directories without MLflow, so they never overwrite the committed `models/` or `results/`.
 
-**CI:** the workflow lives at `ci/github-actions-ci.yml` (lint → test → Docker build plus smoke test). To enable it, run `gh auth refresh -s workflow`, then `mkdir -p .github/workflows && git mv ci/github-actions-ci.yml .github/workflows/ci.yml`.
+**CI:** `.github/workflows/ci.yml` runs lint → test → Docker build plus smoke test on every push and pull request.
 
 ---
 
@@ -206,7 +207,7 @@ Internals_Basics/
 ├── docs/
 │   ├── INTERVIEW_NOTES.md
 │   └── screenshots/                 # api-docs.png, mlflow-runs.png
-├── ci/github-actions-ci.yml         # move to .github/workflows/ to enable
+├── .github/workflows/ci.yml         # lint, test, Docker build + smoke test
 └── MLOPs_Lab_CIE/                   # folder name fixed by the CIE brief
     ├── data/training_data.csv       # provided, do not modify
     ├── src/
