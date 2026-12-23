@@ -1,39 +1,59 @@
+"""Command-line predictor (CIE Task 2; this is the Docker `cli` target's entrypoint).
+
+    python -m src.predict_cli --slope_degrees 31.9 --rainfall_mm 315.3 \
+        --soil_depth_m 2.4 --vegetation_index 0.6
+"""
+
+from __future__ import annotations
+
 import argparse
-import joblib
-import numpy as np
 import json
-import os
+import sys
 
-parser = argparse.ArgumentParser()
-parser.add_argument("--slope_degrees", type=float, required=True)
-parser.add_argument("--rainfall_mm", type=float, required=True)
-parser.add_argument("--soil_depth_m", type=float, required=True)
-parser.add_argument("--vegetation_index", type=float, required=True)
-args = parser.parse_args()
+from src import config
+from src.predictor import ModelNotFoundError, Predictor
 
-# Load best model
-best_name = open("models/best_model.txt").read().strip()
-model_path = "models/rf_model.pkl" if best_name == "RandomForest" else "models/svr_model.pkl"
-model = joblib.load(model_path)
 
-features = np.array([[args.slope_degrees, args.rainfall_mm, args.soil_depth_m, args.vegetation_index]])
-prediction = float(model.predict(features)[0])
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Predict land_stability_score")
+    for name, (lo, hi) in config.FEATURE_RANGES.items():
+        parser.add_argument(f"--{name}", type=float, required=True, help=f"range {lo}-{hi}")
+    parser.add_argument(
+        "--save-result",
+        action="store_true",
+        help="also write results/step2_s3.json (CIE proof file)",
+    )
+    return parser
 
-result = {
-    "image_name": "geosurvey-predictor",
-    "image_tag": "v1",
-    "base_image": "python:3.12-slim",
-    "test_input": {
-        "slope_degrees": args.slope_degrees,
-        "rainfall_mm": args.rainfall_mm,
-        "soil_depth_m": args.soil_depth_m,
-        "vegetation_index": args.vegetation_index
-    },
-    "prediction": round(prediction, 4)
-}
 
-os.makedirs("results", exist_ok=True)
-with open("results/step2_s3.json", "w") as f:
-    json.dump(result, f, indent=2)
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    features = {name: getattr(args, name) for name in config.FEATURES}
 
-print(json.dumps(result, indent=2))
+    for name, (lo, hi) in config.FEATURE_RANGES.items():
+        if not lo <= features[name] <= hi:
+            parser.error(f"--{name} must be between {lo} and {hi}, got {features[name]}")
+
+    try:
+        predictor = Predictor()
+    except ModelNotFoundError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    result = {
+        "image_name": "geosurvey-predictor",
+        "image_tag": "v1",
+        "base_image": "python:3.12-slim",
+        "test_input": features,
+        "prediction": predictor.predict_one(features),
+    }
+    if args.save_result or config.RECORD_RESULTS:
+        config.RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+        (config.RESULTS_DIR / "step2_s3.json").write_text(json.dumps(result, indent=2))
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
