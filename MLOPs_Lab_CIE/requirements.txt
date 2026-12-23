@@ -1,3 +1,8 @@
-scikit-learn
-numpy
-joblib
+# Serving runtime (API + CLI). Pinned to the versions the model was trained with.
+scikit-learn==1.8.0
+numpy==2.4.4
+pandas==2.3.3
+joblib==1.6.0
+fastapi==0.168.4
+uvicorn==0.58.0
+pydantic==2.14.4

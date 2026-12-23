@@ -1,0 +1,3 @@
+# Training + experiment tracking (not needed in the serving image).
+-r requirements.txt
+mlflow==3.11.1

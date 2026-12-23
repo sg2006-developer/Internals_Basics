@@ -1,30 +1,55 @@
-import mlflow
-import mlflow.sklearn
+"""Register the served model's MLflow run in the Model Registry (CIE Task 4).
+
+Run after `python -m src.train` (with MLflow enabled):
+    python -m src.register_model [--alias champion]
+"""
+
+from __future__ import annotations
+
+import argparse
 import json
-import os
 
-mlflow.set_experiment("geosurvey-land-stability-score")
+import mlflow
+from mlflow import MlflowClient
 
-run_id = open("models/best_run_id.txt").read().strip()
+from src import config
 
-# Read best RMSE from step1 results
-with open("results/step1_s1.json") as f:
-    step1 = json.load(f)
-best_rmse = step1["best_metric_value"]
 
-model_uri = f"runs:/{run_id}/model"
-registered = mlflow.register_model(model_uri, "geosurvey-land-stability-score-predictor")
+def register(alias: str | None = "champion") -> dict:
+    metadata = json.loads((config.MODELS_DIR / config.METADATA_FILE).read_text())
+    run_id = metadata.get("run_id")
+    if not run_id:
+        raise SystemExit("models/metadata.json has no run_id; retrain without --no-mlflow")
 
-result = {
-    "registered_model_name": "geosurvey-land-stability-score-predictor",
-    "version": int(registered.version),
-    "run_id": run_id,
-    "source_metric": "rmse",
-    "source_metric_value": best_rmse
-}
+    mlflow.set_tracking_uri(config.MLFLOW_TRACKING_URI)
+    registered = mlflow.register_model(f"runs:/{run_id}/model", config.REGISTERED_MODEL_NAME)
+    if alias:
+        # Aliases replace the deprecated Staging/Production stages in MLflow 2.9+.
+        MlflowClient().set_registered_model_alias(
+            config.REGISTERED_MODEL_NAME, alias, registered.version
+        )
 
-os.makedirs("results", exist_ok=True)
-with open("results/step4_s6.json", "w") as f:
-    json.dump(result, f, indent=2)
+    selection_metric = metadata.get("selection", {}).get("metric", "rmse")
+    result = {
+        "registered_model_name": config.REGISTERED_MODEL_NAME,
+        "version": int(registered.version),
+        "run_id": run_id,
+        "source_metric": selection_metric,
+        "source_metric_value": metadata["metrics"][selection_metric],
+    }
+    if alias:
+        result["alias"] = alias
+    config.RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    (config.RESULTS_DIR / "step4_s6.json").write_text(json.dumps(result, indent=2))
+    return result
 
-print("Task 4 done:", json.dumps(result, indent=2))
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--alias", default="champion", help="registry alias ('' to skip)")
+    args = parser.parse_args()
+    print(json.dumps(register(alias=args.alias or None), indent=2))
+
+
+if __name__ == "__main__":
+    main()
